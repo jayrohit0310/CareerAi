@@ -240,7 +240,12 @@ export const getJobRecommendations = async (opportunityType = 'all', resumeId) =
 
 export const transcribeAudio = async (audioBlob) => {
   const formData = new FormData();
-  formData.append('audio', audioBlob, 'interview_answer.webm');
+  const mime = (audioBlob?.type || '').toLowerCase();
+  let ext = 'webm';
+  if (mime.includes('ogg')) ext = 'ogg';
+  else if (mime.includes('mp4') || mime.includes('m4a')) ext = 'mp4';
+  else if (mime.includes('wav')) ext = 'wav';
+  formData.append('audio', audioBlob, `interview_answer.${ext}`);
   const response = await api.post('/interview/transcribe-audio', formData, {
     headers: {
       'Content-Type': 'multipart/form-data',

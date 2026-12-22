@@ -36,7 +36,7 @@ try:
     from ml.speech_to_text.whisper_transcriber import transcribe_audio
 except ImportError:
     def transcribe_audio(audio_file_path: str) -> str:
-        return "Voice answer transcribed successfully."
+        return ""
 
 router = APIRouter(prefix="/interview", tags=["interview"])
 
@@ -191,9 +191,19 @@ def start_interview(
             Resume.user_id == current_user.id
         ).first()
     elif config.interview_type in ["resume", "project", "mixed"]:
-        selected_resume = db.query(Resume).filter(
-            Resume.user_id == current_user.id
-        ).order_by(Resume.created_at.desc()).first()
+        selected_resume = (
+            db.query(Resume)
+            .filter(Resume.user_id == current_user.id, Resume.is_primary == True)
+            .order_by(Resume.created_at.desc())
+            .first()
+        )
+        if not selected_resume:
+            selected_resume = (
+                db.query(Resume)
+                .filter(Resume.user_id == current_user.id)
+                .order_by(Resume.created_at.desc())
+                .first()
+            )
 
     if selected_resume and selected_resume.parsed_data:
         try:
@@ -539,6 +549,7 @@ def submit_interview_answer(
         "ideal_answer": eval_result.get("ideal_answer", ""),
         "next_question": next_question_text,
         "next_question_index": next_index,
+        "total_questions": len(questions),
         "is_completed": is_completed,
         "remaining_seconds": remaining_secs,
         "disclaimer": "AI evaluations are automated estimates designed for preparation."
@@ -672,18 +683,20 @@ def get_interview_report(
         for q in all_qa
     ]
 
-    report = generate_interview_performance_report(
-        session_config={
-            "interview_type": session.interview_type,
-            "difficulty": session.difficulty,
-            "question_count": len(questions)
-        },
-        qa_list=qa_serialized,
-        total_time_spent_seconds=session.total_time_spent_seconds or 0
-    )
-    session.report_data = json.dumps(report)
-    session.overall_score = report.get("overall_score_10")
-    db.commit()
+    report = {}
+    if generate_interview_performance_report:
+        report = generate_interview_performance_report(
+            session_config={
+                "interview_type": session.interview_type,
+                "difficulty": session.difficulty,
+                "question_count": len(questions)
+            },
+            qa_list=qa_serialized,
+            total_time_spent_seconds=session.total_time_spent_seconds or 0
+        )
+        session.report_data = json.dumps(report)
+        session.overall_score = report.get("overall_score_10")
+        db.commit()
 
     return report
 
@@ -706,6 +719,7 @@ def get_interview_history(
             "session_id": s.id,
             "interview_type": s.interview_type,
             "difficulty": s.difficulty,
+            "role_domain": s.role_domain,
             "status": s.status,
             "duration_minutes": s.duration_minutes,
             "overall_score": s.overall_score,
@@ -829,7 +843,7 @@ async def transcribe_audio_endpoint(
             buffer.write(content)
 
         transcript = transcribe_audio(file_path)
-        return {"transcript": transcript}
+        return {"transcript": transcript, "success": bool(transcript)}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Audio transcription failed: {str(e)}")
     finally:

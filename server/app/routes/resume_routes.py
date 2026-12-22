@@ -421,22 +421,36 @@ def update_resume_details(
     if not resume:
         raise HTTPException(status_code=404, detail="Resume not found or access denied.")
 
-    # Update skills if provided
+    try:
+        existing_parsed = json.loads(resume.parsed_data) if resume.parsed_data else {}
+    except Exception:
+        existing_parsed = {}
+
+    # Update skills if provided (accept list or comma-separated string)
     new_skills = updated_data.get("skills")
-    if new_skills and isinstance(new_skills, list):
+    if new_skills is None and isinstance(updated_data.get("extracted_skills"), str):
+        new_skills = [s.strip() for s in updated_data["extracted_skills"].split(",") if s.strip()]
+
+    if isinstance(new_skills, list):
         clean_skills = [str(s).strip() for s in new_skills if str(s).strip()]
         resume.extracted_skills = ",".join(clean_skills)
+        existing_parsed["skills"] = clean_skills
         if resume.is_primary:
             current_user.extracted_skills = ",".join(clean_skills)
 
-    resume.parsed_data = json.dumps(updated_data)
+    # Merge any other provided fields without wiping existing parsed_data / scan_results
+    for k, v in updated_data.items():
+        if k not in ("skills", "extracted_skills"):
+            existing_parsed[k] = v
+
+    resume.parsed_data = json.dumps(existing_parsed)
     db.commit()
     db.refresh(resume)
 
     return {
         "message": "Resume details updated successfully.",
         "id": resume.id,
-        "parsed_data": updated_data
+        "parsed_data": existing_parsed
     }
 
 

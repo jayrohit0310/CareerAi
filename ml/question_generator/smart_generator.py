@@ -313,26 +313,121 @@ def _generate_fallback_questions(
     # 5. HR / Behavioral questions (for HR or mixed interviews)
     if len(questions) < target_count and interview_type in ["hr", "mixed"]:
         if difficulty == "beginner":
-            questions.append({
-                "question_text": "Tell me about a time when you received critical feedback on your code or work. How did you react and what changes did you make?",
-                "question_type": "behavioral",
-                "topic": "Feedback & Growth",
-                "ideal_concepts": ["Receptiveness", "Constructive Action", "Growth Mindset"]
-            })
+            questions.extend([
+                {
+                    "question_text": "Tell me about a time when you received critical feedback on your code or work. How did you react and what changes did you make?",
+                    "question_type": "behavioral",
+                    "topic": "Feedback & Growth",
+                    "ideal_concepts": ["Receptiveness", "Constructive Action", "Growth Mindset"]
+                },
+                {
+                    "question_text": "Describe a project or assignment where you had to learn a completely new technology quickly. How did you approach it?",
+                    "question_type": "behavioral",
+                    "topic": "Adaptability & Learning",
+                    "ideal_concepts": ["Structured Learning", "Application", "Outcome"]
+                },
+                {
+                    "question_text": "Tell me about a time you collaborated closely with teammates to meet a tight deadline. What was your contribution?",
+                    "question_type": "behavioral",
+                    "topic": "Teamwork",
+                    "ideal_concepts": ["Communication", "Reliability", "Delivery"]
+                }
+            ])
         elif difficulty == "intermediate":
-            questions.append({
-                "question_text": "Describe a scenario where you and a colleague strongly disagreed on a technical architectural direction. How did you advocate for your point of view while maintaining team alignment?",
-                "question_type": "behavioral",
-                "topic": "Conflict Resolution",
-                "ideal_concepts": ["Objective Evaluation", "Data-Driven Consensus", "Disagree and Commit"]
-            })
+            questions.extend([
+                {
+                    "question_text": "Describe a scenario where you and a colleague strongly disagreed on a technical architectural direction. How did you advocate for your point of view while maintaining team alignment?",
+                    "question_type": "behavioral",
+                    "topic": "Conflict Resolution",
+                    "ideal_concepts": ["Objective Evaluation", "Data-Driven Consensus", "Disagree and Commit"]
+                },
+                {
+                    "question_text": "Tell me about a time you noticed a bottleneck or process inefficiency on your team and took initiative to solve it.",
+                    "question_type": "behavioral",
+                    "topic": "Ownership & Initiative",
+                    "ideal_concepts": ["Problem Identification", "Proactive Execution", "Measurable Impact"]
+                },
+                {
+                    "question_text": "Describe a time you had to balance competing priorities or shifting requirements mid-sprint. How did you communicate trade-offs?",
+                    "question_type": "behavioral",
+                    "topic": "Prioritization & Stakeholder Alignment",
+                    "ideal_concepts": ["Impact Assessment", "Transparency", "Execution"]
+                }
+            ])
         else:
-            questions.append({
-                "question_text": "Can you share an experience where a critical production system experienced an outage under your watch? Walk me through how you led triage, communicated with stakeholders, and formulated the blameless post-mortem.",
-                "question_type": "behavioral",
-                "topic": "Crisis Leadership",
-                "ideal_concepts": ["Calm Prioritization", "Incident Mitigation", "Blameless Post-Mortem", "Long-Term Prevention"]
-            })
+            questions.extend([
+                {
+                    "question_text": "Can you share an experience where a critical production system experienced an outage under your watch? Walk me through how you led triage, communicated with stakeholders, and formulated the blameless post-mortem.",
+                    "question_type": "behavioral",
+                    "topic": "Crisis Leadership",
+                    "ideal_concepts": ["Calm Prioritization", "Incident Mitigation", "Blameless Post-Mortem", "Long-Term Prevention"]
+                },
+                {
+                    "question_text": "Describe a high-stakes architectural decision you drove across multiple teams with conflicting incentives. How did you build alignment?",
+                    "question_type": "behavioral",
+                    "topic": "Cross-Team Influence",
+                    "ideal_concepts": ["Executive Alignment", "Trade-off Framing", "Consensus Building"]
+                },
+                {
+                    "question_text": "Tell me about a technical bet you made that didn't pan out as expected. What signals told you to pivot, and what did you change?",
+                    "question_type": "behavioral",
+                    "topic": "Technical Judgment",
+                    "ideal_concepts": ["Sunk Cost Avoidance", "Metrics", "Retrospective Learning"]
+                }
+            ])
+
+    # 6. Pad up to target_count with domain-relevant engineering & coding questions if needed
+    supplemental_pool = [
+        {
+            "question_text": f"In {role_domain}, how do you structure automated testing (unit, integration, and end-to-end) to catch regressions early without slowing delivery?",
+            "question_type": "technical",
+            "topic": "Testing & Quality Assurance",
+            "ideal_concepts": ["Test Pyramid", "Mocking vs Integration", "CI Pipelines"]
+        },
+        {
+            "question_text": "Explain how you would implement an LRU Cache with O(1) time complexity for both get and put operations. What data structures are involved?",
+            "question_type": "coding",
+            "topic": "Data Structures & Algorithms",
+            "ideal_concepts": ["Hash Map", "Doubly Linked List", "O(1) Eviction"]
+        },
+        {
+            "question_text": "How do you identify and resolve slow database queries in production? Walk through indexing strategies and query execution plans.",
+            "question_type": "technical",
+            "topic": "Database Optimization",
+            "ideal_concepts": ["EXPLAIN ANALYZE", "Composite Indexes", "N+1 Query Prevention"]
+        },
+        {
+            "question_text": "What are the key security vulnerabilities in modern web APIs (e.g., OWASP Top 10), and how do you mitigate them in code?",
+            "question_type": "technical",
+            "topic": "Application Security",
+            "ideal_concepts": ["Input Validation", "AuthN/AuthZ", "SQL Injection / XSS / CSRF"]
+        },
+        {
+            "question_text": "Walk through a situation where you had to refactor legacy code under deadline pressure. How did you keep behavior safe?",
+            "question_type": "project",
+            "topic": "Code Maintainability & Refactoring",
+            "ideal_concepts": ["Characterization Tests", "Incremental Rollout", "Risk Mitigation"]
+        },
+        {
+            "question_text": f"What observable metrics, logs, and alerts do you consider essential before shipping a {role_domain} service to production?",
+            "question_type": "technical",
+            "topic": "Observability & Monitoring",
+            "ideal_concepts": ["RED/USE Metrics", "Structured Logging", "Alert Thresholds"]
+        },
+        {
+            "question_text": "Describe a time you mentored or unblocked a teammate during a difficult technical task. How did you communicate the solution?",
+            "question_type": "behavioral",
+            "topic": "Mentorship & Collaboration",
+            "ideal_concepts": ["Active Listening", "Knowledge Sharing", "Empowerment"]
+        }
+    ]
+    existing_texts = {q["question_text"] for q in questions}
+    for sq in supplemental_pool:
+        if len(questions) >= target_count:
+            break
+        if sq["question_text"] not in existing_texts:
+            questions.append(sq)
+            existing_texts.add(sq["question_text"])
 
     # Ensure we return clean indexed questions
     trimmed = questions[:target_count]

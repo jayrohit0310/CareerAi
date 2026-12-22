@@ -173,10 +173,14 @@ export default function Interview() {
   const [lastFeedback, setLastFeedback] = useState(null);
   const [isSpeakingQuestion, setIsSpeakingQuestion] = useState(false);
 
-  // Audio Recording state
+  // Audio Recording & Live Speech-to-Text state
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
+  const [interimTranscript, setInterimTranscript] = useState('');
   const audioRecorderRef = useRef(null);
+  const speechRecognitionRef = useRef(null);
+  const speechTranscriptRef = useRef('');
+  const answerBeforeSpeechRef = useRef('');
 
   // Server-synchronized Timer state
   const [remainingSeconds, setRemainingSeconds] = useState(900);
@@ -246,18 +250,32 @@ export default function Interview() {
     }
   }, [activeTab, fetchHistory]);
 
-  // Audio recorder setup
+  const stopVoiceCapture = useCallback(() => {
+    setIsRecording(false);
+    setInterimTranscript('');
+    if (speechRecognitionRef.current) {
+      try {
+        speechRecognitionRef.current.stop();
+      } catch {
+        // ignore stop errors
+      }
+      speechRecognitionRef.current = null;
+    }
+    if (audioRecorderRef.current) {
+      audioRecorderRef.current.cleanup();
+    }
+  }, []);
+
+  // Audio recorder & SpeechRecognition cleanup
   useEffect(() => {
     audioRecorderRef.current = new AudioRecorder();
     return () => {
-      if (audioRecorderRef.current) {
-        audioRecorderRef.current.cleanup();
-      }
+      stopVoiceCapture();
       if (window.speechSynthesis) {
         window.speechSynthesis.cancel();
       }
     };
-  }, []);
+  }, [stopVoiceCapture]);
 
   // Load report
   const loadReportAndFinish = useCallback(async (sId) => {
@@ -277,6 +295,7 @@ export default function Interview() {
   // Auto-expire session handler
   const handleAutoExpire = useCallback(async () => {
     if (sessionStage !== 'interviewing' || !sessionId) return;
+    stopVoiceCapture();
     toast.warning('Time has elapsed! Compiling your STAR evaluation.', 'Session Expired');
     if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
     
@@ -287,12 +306,12 @@ export default function Interview() {
         setReportData(res.report);
         setSessionStage('report');
       } else {
-        loadReportAndFinish(sessionId);
+        await loadReportAndFinish(sessionId);
       }
     } catch {
-      loadReportAndFinish(sessionId);
+      await loadReportAndFinish(sessionId);
     }
-  }, [sessionStage, sessionId, toast, loadReportAndFinish]);
+  }, [sessionStage, sessionId, toast, loadReportAndFinish, stopVoiceCapture]);
 
   useEffect(() => {
     handleAutoExpireRef.current = handleAutoExpire;
@@ -300,7 +319,7 @@ export default function Interview() {
 
   // Timer countdown
   useEffect(() => {
-    if (sessionStage === 'interviewing' && remainingSeconds > 0) {
+    if (sessionStage === 'interviewing') {
       timerIntervalRef.current = setInterval(() => {
         setRemainingSeconds(prev => {
           if (prev <= 1) {
@@ -315,7 +334,7 @@ export default function Interview() {
     return () => {
       if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
     };
-  }, [sessionStage, remainingSeconds]);
+  }, [sessionStage]);
 
   const formatTimer = (secs) => {
     const m = Math.floor(secs / 60);
@@ -339,17 +358,17 @@ export default function Interview() {
       const res = await startInterview(payload);
       setSessionId(res.session_id);
       setCurrentQuestion(res.first_question);
-      setQuestionIndex(res.question_index || 0);
+      setQuestionIndex(res.first_question_index ?? res.question_index ?? 0);
       setTotalQuestions(res.total_questions || 7);
-      setRemainingSeconds(res.remaining_seconds || (config.duration_minutes * 60));
+      setRemainingSeconds(res.duration_seconds ?? res.remaining_seconds ?? (config.duration_minutes * 60));
       setAnswer('');
       setLastFeedback(null);
-      setInterviewHistory([]);
       setSessionStage('interviewing');
       toast.success(`Session started! ${res.total_questions || 7} questions scheduled.`, 'Interview In Progress');
     } catch (err) {
       console.error('Failed to start interview:', err);
-      toast.error('Could not initialize interview session. Please verify backend connection.', 'Start Failed');
+      const detail = err.response?.data?.detail;
+      toast.error(detail || 'Could not initialize interview session. Please verify backend connection.', 'Start Failed');
     } finally {
       setIsSubmitting(false);
     }
@@ -357,6 +376,9 @@ export default function Interview() {
 
   // Submit Answer
   const handleSubmitAnswer = async () => {
+    if (isRecording) {
+      stopVoiceCapture();
+    }
     if (!answer.trim()) {
       toast.error('Please input your answer or use microphone dictation before submitting.', 'Empty Answer');
       return;
@@ -364,33 +386,26 @@ export default function Interview() {
 
     setIsSubmitting(true);
     try {
-      const res = await submitInterviewAnswer({
-        session_id: sessionId,
-        answer: answer.trim()
-      });
+      const res = await submitInterviewAnswer(sessionId, questionIndex, answer.trim());
 
       if (res.feedback) {
         setLastFeedback(res.feedback);
       }
 
-      setInterviewHistory(prev => [
-        ...prev,
-        {
-          question: currentQuestion,
-          answer: answer.trim(),
-          feedback: res.feedback || null
-        }
-      ]);
+      if (res.total_questions) {
+        setTotalQuestions(res.total_questions);
+      }
 
       if (res.is_completed) {
         toast.success('All questions answered! Compiling your STAR evaluation.', 'Interview Completed');
-        loadReportAndFinish(sessionId);
+        await loadReportAndFinish(sessionId);
       } else {
+        const nextIdx = res.next_question_index ?? res.question_index ?? (questionIndex + 1);
         setCurrentQuestion(res.next_question);
-        setQuestionIndex(res.question_index);
-        setRemainingSeconds(res.remaining_seconds);
+        setQuestionIndex(nextIdx);
+        setRemainingSeconds(res.remaining_seconds ?? remainingSeconds);
         setAnswer('');
-        toast.info(`Proceeding to Question #${res.question_index + 1}`, 'Next Question');
+        toast.info(`Proceeding to Question #${nextIdx + 1}`, 'Next Question');
       }
     } catch (err) {
       console.error('Failed to submit answer:', err);
@@ -402,6 +417,7 @@ export default function Interview() {
 
   // End interview early
   const handleEndEarly = async () => {
+    stopVoiceCapture();
     setIsEndModalOpen(false);
     setIsLoadingReport(true);
     try {
@@ -411,10 +427,10 @@ export default function Interview() {
         setReportData(res.report);
         setSessionStage('report');
       } else {
-        loadReportAndFinish(sessionId);
+        await loadReportAndFinish(sessionId);
       }
     } catch {
-      loadReportAndFinish(sessionId);
+      await loadReportAndFinish(sessionId);
     } finally {
       setIsLoadingReport(false);
     }
@@ -436,17 +452,47 @@ export default function Interview() {
     }
   };
 
-  // Voice recording toggle
+  // Voice recording toggle (Live Web Speech API + Backend Audio Fallback)
   const toggleRecording = async () => {
     if (isRecording) {
       setIsRecording(false);
+      setInterimTranscript('');
+
+      // Stop browser live speech recognition if active
+      if (speechRecognitionRef.current) {
+        try {
+          speechRecognitionRef.current.stop();
+        } catch {
+          // ignore stop error
+        }
+        speechRecognitionRef.current = null;
+      }
+
+      const liveText = speechTranscriptRef.current.trim();
+
       try {
-        const audioBlob = await audioRecorderRef.current.stop();
-        setIsTranscribing(true);
-        const res = await transcribeAudio(audioBlob);
-        if (res && res.transcript) {
-          setAnswer(prev => prev ? `${prev} ${res.transcript}` : res.transcript);
-          toast.success('Audio transcribed into answer editor!', 'Transcription Success');
+        const audioBlob = audioRecorderRef.current ? await audioRecorderRef.current.stop() : null;
+
+        // If browser SpeechRecognition already transcribed the user's real voice live, keep it
+        if (liveText) {
+          toast.success('Your speech has been transcribed into the answer editor!', 'Voice Captured');
+          return;
+        }
+
+        // Otherwise send recorded audio to backend transcriber (e.g. Firefox / non-WebSpeech browser)
+        if (audioBlob && audioBlob.size > 0) {
+          setIsTranscribing(true);
+          const res = await transcribeAudio(audioBlob);
+          const serverText = (res?.transcript || '').trim();
+          if (serverText) {
+            setAnswer(prev => prev ? `${prev.trim()} ${serverText}` : serverText);
+            toast.success('Audio transcribed into answer editor!', 'Transcription Success');
+          } else {
+            toast.warning(
+              'No recognizable speech was captured. Please check your microphone or type your response.',
+              'No Speech Detected'
+            );
+          }
         }
       } catch (err) {
         console.error('Transcription failed:', err);
@@ -455,11 +501,86 @@ export default function Interview() {
         setIsTranscribing(false);
       }
     } else {
+      speechTranscriptRef.current = '';
+      answerBeforeSpeechRef.current = answer.trim();
+      setInterimTranscript('');
+
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let speechStarted = false;
+
+      if (SpeechRec) {
+        try {
+          const recognition = new SpeechRec();
+          recognition.continuous = true;
+          recognition.interimResults = true;
+          recognition.lang = 'en-US';
+
+          recognition.onresult = (event) => {
+            let finalText = '';
+            let interimText = '';
+            for (let i = 0; i < event.results.length; i++) {
+              const piece = event.results[i][0]?.transcript || '';
+              if (event.results[i].isFinal) {
+                finalText += `${piece} `;
+              } else {
+                interimText += piece;
+              }
+            }
+
+            const cleanFinal = finalText.trim();
+            const cleanInterim = interimText.trim();
+            speechTranscriptRef.current = cleanFinal || cleanInterim;
+            setInterimTranscript(cleanInterim);
+
+            const base = answerBeforeSpeechRef.current;
+            const liveCombined = [cleanFinal, cleanInterim].filter(Boolean).join(' ').trim();
+            if (liveCombined) {
+              setAnswer(base ? `${base} ${liveCombined}` : liveCombined);
+            }
+          };
+
+          recognition.onerror = (event) => {
+            if (event.error !== 'no-speech' && event.error !== 'aborted') {
+              console.warn('SpeechRecognition error:', event.error);
+            }
+          };
+
+          recognition.onend = () => {
+            setInterimTranscript('');
+          };
+
+          recognition.start();
+          speechRecognitionRef.current = recognition;
+          speechStarted = true;
+        } catch (err) {
+          console.warn('Could not start browser SpeechRecognition:', err);
+        }
+      }
+
+      // Also record audio blob in parallel (or as sole path when Web Speech API is unavailable)
       try {
-        await audioRecorderRef.current.start();
+        if (AudioRecorder.isSupported()) {
+          await audioRecorderRef.current.start();
+        } else if (!speechStarted) {
+          toast.error('Voice recording is not supported in this browser.', 'Unsupported Browser');
+          return;
+        }
         setIsRecording(true);
-        toast.info('Microphone active. Speak your answer clearly.', 'Listening...');
+        toast.info(
+          speechStarted
+            ? 'Microphone active — your words will transcribe live as you speak.'
+            : 'Microphone active. Speak your answer clearly, then click stop.',
+          'Listening...'
+        );
       } catch (err) {
+        if (speechRecognitionRef.current) {
+          try {
+            speechRecognitionRef.current.stop();
+          } catch {
+            // ignore
+          }
+          speechRecognitionRef.current = null;
+        }
         console.error('Could not start recording:', err);
         toast.error('Microphone permission required for audio responses.', 'Microphone Blocked');
       }
@@ -489,11 +610,16 @@ export default function Interview() {
     if (!file) return;
     setIsUploadingResume(true);
     try {
-      const uploaded = await uploadResumeFile(file);
+      const formData = new FormData();
+      formData.append('file', file);
+      const uploaded = await uploadResumeFile(formData);
       toast.success(`${uploaded.filename} uploaded!`, 'Resume Ready');
       const data = await getInterviewOptions();
       setOptions(data);
-      setConfig(prev => ({ ...prev, resume_id: uploaded.id }));
+      const newId = uploaded.resume_id || uploaded.id;
+      if (newId) {
+        setConfig(prev => ({ ...prev, resume_id: newId }));
+      }
     } catch (err) {
       console.error('Upload failed:', err);
       toast.error('Failed to parse resume document.', 'Upload Error');
@@ -504,10 +630,13 @@ export default function Interview() {
 
   // Open review resume modal
   const handleOpenReviewModal = (resItem) => {
+    if (!resItem) return;
     setSelectedResumeForReview(resItem);
-    const parsed = resItem.extracted_skills 
-      ? resItem.extracted_skills.split(',').map(s => s.trim()).filter(Boolean)
-      : [];
+    const parsed = Array.isArray(resItem.skills)
+      ? resItem.skills
+      : resItem.extracted_skills
+        ? resItem.extracted_skills.split(',').map(s => s.trim()).filter(Boolean)
+        : [];
     setEditedResumeSkills(parsed);
     setIsReviewResumeModalOpen(true);
   };
@@ -518,7 +647,7 @@ export default function Interview() {
     setIsSavingResumeEdit(true);
     try {
       await updateResumeDetails(selectedResumeForReview.id, {
-        extracted_skills: editedResumeSkills.join(', ')
+        skills: editedResumeSkills
       });
       toast.success('Resume details verified and saved for this session.', 'Profile Updated');
       const data = await getInterviewOptions();
@@ -1038,6 +1167,17 @@ export default function Interview() {
                     onChange={(e) => setAnswer(e.target.value)}
                     className="w-full rounded-xl border border-[#E5EAF1] dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-xs sm:text-sm text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 leading-relaxed resize-y"
                   />
+
+                  {isRecording && (
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 text-xs text-rose-700 dark:text-rose-300">
+                      <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping shrink-0" />
+                      <span className="font-semibold">
+                        {interimTranscript
+                          ? `Listening: "${interimTranscript}"`
+                          : 'Listening to your microphone... Speak clearly now.'}
+                      </span>
+                    </div>
+                  )}
 
                   {/* Submission and Action Bar */}
                   <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">

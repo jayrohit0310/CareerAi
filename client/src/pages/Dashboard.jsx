@@ -380,10 +380,9 @@ export default function Dashboard() {
             {resumesList.length > 0 && (
               <Button
                 onClick={() => setIsVaultModalOpen(true)}
-                variant="outline"
+                variant="outlineLight"
                 size="md"
                 icon={FolderOpen}
-                className="text-white border-white/20 hover:bg-white/10"
               >
                 Resume Vault ({resumesList.length})
               </Button>
@@ -503,10 +502,10 @@ export default function Dashboard() {
               </div>
               <Button
                 onClick={() => navigate('/interview')}
-                variant="black"
+                variant="white"
                 size="md"
                 iconRight={ArrowRight}
-                className="shrink-0 bg-white text-blue-900 hover:bg-blue-50 border-transparent shadow-sm font-bold"
+                className="shrink-0"
               >
                 Start Simulator
               </Button>
@@ -786,30 +785,36 @@ export default function Dashboard() {
                   <div className="p-3.5 rounded-xl border border-emerald-200/60 bg-emerald-50/40 dark:bg-emerald-950/20">
                     <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider block">Beginner</span>
                     <span className="text-lg font-extrabold text-slate-900 dark:text-white mt-1 block">
-                      {interviewAnalytics.difficulty_breakdown?.beginner?.total || 0} Sessions
+                      {interviewAnalytics.difficulty_stats?.beginner?.count ?? interviewAnalytics.difficulty_breakdown?.beginner?.total ?? 0} Sessions
                     </span>
                     <span className="text-xs text-slate-500 dark:text-slate-400">
-                      Avg Score: {interviewAnalytics.difficulty_breakdown?.beginner?.average_score ? `${interviewAnalytics.difficulty_breakdown.beginner.average_score}%` : 'N/A'}
+                      Avg Score: {(interviewAnalytics.difficulty_stats?.beginner?.avg_score || interviewAnalytics.difficulty_breakdown?.beginner?.average_score)
+                        ? `${interviewAnalytics.difficulty_stats?.beginner?.avg_score ?? interviewAnalytics.difficulty_breakdown?.beginner?.average_score}/10`
+                        : 'N/A'}
                     </span>
                   </div>
 
                   <div className="p-3.5 rounded-xl border border-blue-200/60 bg-blue-50/40 dark:bg-blue-950/20">
                     <span className="text-[11px] font-bold text-blue-700 dark:text-blue-400 uppercase tracking-wider block">Intermediate</span>
                     <span className="text-lg font-extrabold text-slate-900 dark:text-white mt-1 block">
-                      {interviewAnalytics.difficulty_breakdown?.intermediate?.total || 0} Sessions
+                      {interviewAnalytics.difficulty_stats?.intermediate?.count ?? interviewAnalytics.difficulty_breakdown?.intermediate?.total ?? 0} Sessions
                     </span>
                     <span className="text-xs text-slate-500 dark:text-slate-400">
-                      Avg Score: {interviewAnalytics.difficulty_breakdown?.intermediate?.average_score ? `${interviewAnalytics.difficulty_breakdown.intermediate.average_score}%` : 'N/A'}
+                      Avg Score: {(interviewAnalytics.difficulty_stats?.intermediate?.avg_score || interviewAnalytics.difficulty_breakdown?.intermediate?.average_score)
+                        ? `${interviewAnalytics.difficulty_stats?.intermediate?.avg_score ?? interviewAnalytics.difficulty_breakdown?.intermediate?.average_score}/10`
+                        : 'N/A'}
                     </span>
                   </div>
 
                   <div className="p-3.5 rounded-xl border border-purple-200/60 bg-purple-50/40 dark:bg-purple-950/20">
                     <span className="text-[11px] font-bold text-purple-700 dark:text-purple-400 uppercase tracking-wider block">Advanced</span>
                     <span className="text-lg font-extrabold text-slate-900 dark:text-white mt-1 block">
-                      {interviewAnalytics.difficulty_breakdown?.advanced?.total || 0} Sessions
+                      {interviewAnalytics.difficulty_stats?.advanced?.count ?? interviewAnalytics.difficulty_breakdown?.advanced?.total ?? 0} Sessions
                     </span>
                     <span className="text-xs text-slate-500 dark:text-slate-400">
-                      Avg Score: {interviewAnalytics.difficulty_breakdown?.advanced?.average_score ? `${interviewAnalytics.difficulty_breakdown.advanced.average_score}%` : 'N/A'}
+                      Avg Score: {(interviewAnalytics.difficulty_stats?.advanced?.avg_score || interviewAnalytics.difficulty_breakdown?.advanced?.average_score)
+                        ? `${interviewAnalytics.difficulty_stats?.advanced?.avg_score ?? interviewAnalytics.difficulty_breakdown?.advanced?.average_score}/10`
+                        : 'N/A'}
                     </span>
                   </div>
                 </div>
@@ -820,20 +825,20 @@ export default function Dashboard() {
                     <div className="space-y-2">
                       {recentInterviews.map((sess) => (
                         <div 
-                          key={sess.id}
+                          key={sess.session_id || sess.id}
                           className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-[#E5EAF1] dark:border-slate-800 text-xs"
                         >
                           <div>
                             <span className="font-semibold text-slate-800 dark:text-slate-200 capitalize">
-                              {sess.role_domain || 'General Tech'} ({sess.difficulty})
+                              {sess.role_domain || `${sess.interview_type || 'Mock'} Interview`} ({sess.difficulty})
                             </span>
                             <span className="text-[11px] text-slate-400 block">
-                              {new Date(sess.started_at).toLocaleDateString()}
+                              {sess.started_at ? new Date(sess.started_at).toLocaleDateString() : 'Recent'}
                             </span>
                           </div>
                           <div className="flex items-center gap-2">
-                            <Badge variant={sess.overall_score >= 80 ? 'emerald' : 'blue'} size="sm">
-                              {sess.overall_score ? `${Math.round(sess.overall_score)}%` : 'In Progress'}
+                            <Badge variant={sess.overall_score >= 8 ? 'emerald' : 'blue'} size="sm">
+                              {sess.overall_score !== null && sess.overall_score !== undefined ? `${sess.overall_score} / 10` : 'In Progress'}
                             </Badge>
                           </div>
                         </div>

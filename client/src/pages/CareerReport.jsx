@@ -557,6 +557,7 @@ export default function CareerReport() {
           onClose={() => setSelectedRoleModal(null)}
           title={selectedRoleModal.title}
           description={`Comprehensive architecture overview and tailored interview preparation guidance for ${selectedRoleModal.title}.`}
+          maxWidth="max-w-xl"
           footer={
             <Button variant="primary" size="sm" onClick={() => setSelectedRoleModal(null)}>
               Close Overview
@@ -564,8 +565,23 @@ export default function CareerReport() {
           }
         >
           <div className="space-y-4 text-xs">
+            {/* Summary Badges */}
+            <div className="flex flex-wrap items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+              {selectedRoleModal.match_percentage && (
+                <Badge variant="blue" size="sm">{selectedRoleModal.match_percentage}% Match</Badge>
+              )}
+              {selectedRoleModal.demand && (
+                <Badge variant={demandBadgeVariant(selectedRoleModal.demand)} size="sm">
+                  {selectedRoleModal.demand} Demand
+                </Badge>
+              )}
+              {selectedRoleModal.avg_salary && (
+                <Badge variant="emerald" size="sm">{selectedRoleModal.avg_salary}</Badge>
+              )}
+            </div>
+
             <div>
-              <span className="font-bold text-slate-800 dark:text-slate-200 block mb-1">
+              <span className="font-bold text-slate-800 dark:text-slate-200 block mb-1.5">
                 Typical Core Responsibilities:
               </span>
               <ul className="space-y-1.5 list-disc pl-4 text-slate-600 dark:text-slate-400">
@@ -575,11 +591,29 @@ export default function CareerReport() {
               </ul>
             </div>
 
-            <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 text-blue-950 dark:text-blue-200">
+            {selectedRoleModal.skill_gaps && selectedRoleModal.skill_gaps.length > 0 && (
+              <div>
+                <span className="font-bold text-slate-800 dark:text-slate-200 block mb-1.5">
+                  Priority Skills to Strengthen:
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedRoleModal.skill_gaps.map((g, idx) => (
+                    <span
+                      key={idx}
+                      className="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 font-semibold text-[11px]"
+                    >
+                      {typeof g === 'string' ? g : g.name}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="p-3.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 text-blue-950 dark:text-blue-200">
               <span className="font-bold text-blue-700 dark:text-blue-300 block mb-1">
                 Tailored Interview Preparation Advice:
               </span>
-              <p>{selectedRoleModal.tailored_advice}</p>
+              <p className="leading-relaxed">{selectedRoleModal.tailored_advice}</p>
             </div>
           </div>
         </Modal>

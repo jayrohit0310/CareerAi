@@ -4,6 +4,7 @@ export default function Dropdown({
   trigger,
   children,
   align = 'right',
+  direction = 'down',
   className = '',
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -29,6 +30,8 @@ export default function Dropdown({
     center: 'left-1/2 -translate-x-1/2',
   };
 
+  const directionStyles = direction === 'up' ? 'bottom-full mb-2' : 'top-full mt-2';
+
   return (
     <div className={`relative inline-block text-left ${className}`} ref={dropdownRef}>
       <div onClick={() => setIsOpen(prev => !prev)} className="cursor-pointer">
@@ -38,8 +41,9 @@ export default function Dropdown({
       {isOpen && (
         <div
           className={`
-            absolute mt-2 w-56 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800
+            absolute w-56 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800
             shadow-xl z-50 p-1.5 focus:outline-hidden animate-scale-up
+            ${directionStyles}
             ${alignStyles[align] || alignStyles.right}
           `}
           role="menu"

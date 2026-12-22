@@ -155,14 +155,14 @@ export default function Layout() {
       <aside 
         className={`
           fixed inset-y-0 left-0 z-50 bg-white dark:bg-[#0F172A] border-r border-[#E5EAF1] dark:border-slate-800
-          transform transition-all duration-300 ease-in-out lg:static flex flex-col shadow-xs
+          transform transition-all duration-300 ease-in-out lg:sticky lg:top-0 lg:h-screen lg:shrink-0 flex flex-col shadow-xs select-none overscroll-contain
           ${isMobileMenuOpen ? 'translate-x-0 w-72' : '-translate-x-full lg:translate-x-0'}
           ${isSidebarCollapsed ? 'lg:w-20' : 'lg:w-68'}
         `}
       >
         {/* Sidebar Header */}
         <div className="h-16 flex items-center px-5 border-b border-[#E5EAF1] dark:border-slate-800 justify-between">
-          <Link to="/dashboard" className="flex items-center gap-2.5 group">
+          <Link to="/dashboard" draggable={false} className="flex items-center gap-2.5 group">
             <div className="w-9 h-9 bg-gradient-to-tr from-blue-700 to-blue-500 rounded-xl flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform text-white">
               <Sparkles className="w-5 h-5" />
             </div>
@@ -224,6 +224,7 @@ export default function Layout() {
                 <NavLink
                   key={item.path}
                   to={item.path}
+                  draggable={false}
                   title={isSidebarCollapsed ? item.name : undefined}
                   className={({ isActive }) =>
                     `group relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-150 ${
@@ -256,6 +257,7 @@ export default function Layout() {
           {!isSidebarCollapsed && (
             <Link
               to="/"
+              draggable={false}
               className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
               <span>Platform Landing</span>
@@ -266,6 +268,7 @@ export default function Layout() {
           {/* User Profile Card with Dropdown */}
           <Dropdown
             align={isSidebarCollapsed ? 'left' : 'right'}
+            direction="up"
             className="w-full"
             trigger={
               <div className={`flex items-center gap-3 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 border border-[#E5EAF1] dark:border-slate-700/80 transition-colors cursor-pointer ${isSidebarCollapsed ? 'justify-center p-2' : ''}`}>
@@ -312,9 +315,9 @@ export default function Layout() {
       </aside>
 
       {/* Main App Content Viewport */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0 overflow-x-clip">
         {/* Top Header Navbar */}
-        <header className="h-16 bg-white dark:bg-[#0F172A] border-b border-[#E5EAF1] dark:border-slate-800 flex items-center justify-between px-4 sm:px-6 lg:px-8 z-30 transition-colors">
+        <header className="sticky top-0 h-16 bg-white dark:bg-[#0F172A] border-b border-[#E5EAF1] dark:border-slate-800 flex items-center justify-between px-4 sm:px-6 lg:px-8 z-30 transition-colors">
           <div className="flex items-center gap-3">
             <button
               className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 focus:outline-hidden rounded-xl p-2 hover:bg-slate-100 dark:hover:bg-slate-800 lg:hidden transition-colors"
