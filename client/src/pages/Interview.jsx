@@ -43,6 +43,7 @@ import {
   Edit3,
   Check,
   X,
+  Download,
   Search,
   Bookmark,
   Star
@@ -172,6 +173,7 @@ export default function Interview() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [lastFeedback, setLastFeedback] = useState(null);
   const [isSpeakingQuestion, setIsSpeakingQuestion] = useState(false);
+  const [autoSpeakQuestions, setAutoSpeakQuestions] = useState(true);
 
   // Audio Recording & Live Speech-to-Text state
   const [isRecording, setIsRecording] = useState(false);
@@ -250,9 +252,36 @@ export default function Interview() {
     }
   }, [activeTab, fetchHistory]);
 
+  const stopQuestionSpeech = useCallback(() => {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setIsSpeakingQuestion(false);
+  }, []);
+
+  const speakQuestionText = useCallback((text) => {
+    if (!text || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    const voices = window.speechSynthesis.getVoices?.() || [];
+    const preferredVoice =
+      voices.find((v) => v.lang?.startsWith('en') && /natural|google|microsoft|samantha|aria/i.test(v.name)) ||
+      voices.find((v) => v.lang?.startsWith('en'));
+    if (preferredVoice) {
+      utterance.voice = preferredVoice;
+    }
+    utterance.rate = 0.98;
+    utterance.pitch = 1.0;
+    utterance.onend = () => setIsSpeakingQuestion(false);
+    utterance.onerror = () => setIsSpeakingQuestion(false);
+    setIsSpeakingQuestion(true);
+    window.speechSynthesis.speak(utterance);
+  }, []);
+
   const stopVoiceCapture = useCallback(() => {
     setIsRecording(false);
     setInterimTranscript('');
+    stopQuestionSpeech();
     if (speechRecognitionRef.current) {
       try {
         speechRecognitionRef.current.stop();
@@ -264,7 +293,7 @@ export default function Interview() {
     if (audioRecorderRef.current) {
       audioRecorderRef.current.cleanup();
     }
-  }, []);
+  }, [stopQuestionSpeech]);
 
   // Audio recorder & SpeechRecognition cleanup
   useEffect(() => {
@@ -587,21 +616,23 @@ export default function Interview() {
     }
   };
 
-  // Text to speech for speaking question
+  // Automatically speak new AI interview questions when Auto-Voice is enabled
+  useEffect(() => {
+    if (sessionStage === 'interviewing' && currentQuestion && autoSpeakQuestions) {
+      speakQuestionText(currentQuestion);
+    }
+  }, [sessionStage, currentQuestion, autoSpeakQuestions, speakQuestionText]);
+
+  // Text to speech for speaking question manually
   const toggleSpeakQuestion = () => {
     if (!('speechSynthesis' in window)) {
       toast.info('Speech synthesis not supported on this browser.', 'Audio Notice');
       return;
     }
     if (isSpeakingQuestion) {
-      window.speechSynthesis.cancel();
-      setIsSpeakingQuestion(false);
+      stopQuestionSpeech();
     } else {
-      const utterance = new SpeechSynthesisUtterance(currentQuestion);
-      utterance.onend = () => setIsSpeakingQuestion(false);
-      utterance.onerror = () => setIsSpeakingQuestion(false);
-      setIsSpeakingQuestion(true);
-      window.speechSynthesis.speak(utterance);
+      speakQuestionText(currentQuestion);
     }
   };
 
@@ -1098,20 +1129,39 @@ export default function Interview() {
                     </span>
                   </div>
                   
-                  {/* Read Aloud Text-to-Speech Button */}
-                  <button
-                    type="button"
-                    onClick={toggleSpeakQuestion}
-                    className={`p-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-                      isSpeakingQuestion 
-                        ? 'bg-blue-50 text-blue-600 border-blue-300 animate-pulse' 
-                        : 'border-[#E5EAF1] text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
-                    }`}
-                    title={isSpeakingQuestion ? 'Stop Audio' : 'Listen to Question'}
-                  >
-                    {isSpeakingQuestion ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-                    <span className="text-[11px]">{isSpeakingQuestion ? 'Speaking' : 'Read Aloud'}</span>
-                  </button>
+                  {/* AI Spoken Question Controls */}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !autoSpeakQuestions;
+                        setAutoSpeakQuestions(next);
+                        if (!next) stopQuestionSpeech();
+                      }}
+                      className={`px-2.5 py-2 rounded-xl border text-[11px] font-semibold transition-colors ${
+                        autoSpeakQuestions
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+                          : 'border-[#E5EAF1] text-slate-500 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800'
+                      }`}
+                      title="Automatically speak each new question aloud"
+                    >
+                      Auto-Voice: {autoSpeakQuestions ? 'On' : 'Off'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={toggleSpeakQuestion}
+                      className={`p-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+                        isSpeakingQuestion 
+                          ? 'bg-blue-50 text-blue-600 border-blue-300 animate-pulse' 
+                          : 'border-[#E5EAF1] text-slate-500 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800'
+                      }`}
+                      title={isSpeakingQuestion ? 'Stop Audio' : 'Listen to Question'}
+                    >
+                      {isSpeakingQuestion ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                      <span className="text-[11px]">{isSpeakingQuestion ? 'Stop Voice' : 'Read Aloud'}</span>
+                    </button>
+                  </div>
                 </div>
 
                 <h2 className="text-lg sm:text-xl font-extrabold text-[#172033] dark:text-slate-100 leading-relaxed mb-6">
@@ -1221,7 +1271,24 @@ export default function Interview() {
           {/* STAGE 3: DETAILED PERFORMANCE REPORT SCREEN (INSPIRED BY REFERENCE IMAGE 1) */}
           {/* ========================================================================= */}
           {sessionStage === 'report' && (
-            <div className="space-y-6 animate-fade-in">
+            <div id="interview-report-print-root" className="space-y-6 animate-fade-in">
+              <style>{`
+                @media print {
+                  body * { visibility: hidden !important; }
+                  #interview-report-print-root,
+                  #interview-report-print-root * { visibility: visible !important; }
+                  #interview-report-print-root {
+                    position: absolute !important;
+                    left: 0 !important;
+                    top: 0 !important;
+                    width: 100% !important;
+                    padding: 20px !important;
+                    background: #ffffff !important;
+                    color: #172033 !important;
+                  }
+                  .no-print { display: none !important; }
+                }
+              `}</style>
               {isLoadingReport ? (
                 <Card className="p-12 text-center">
                   <Loader2 className="w-8 h-8 text-blue-600 animate-spin mx-auto mb-3" />
@@ -1232,6 +1299,27 @@ export default function Interview() {
                 </Card>
               ) : reportData ? (
                 <>
+                  {/* Report Top Bar with PDF Export */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-[#E5EAF1] dark:border-slate-800 rounded-2xl px-5 py-4">
+                    <div>
+                      <h2 className="text-lg font-extrabold text-[#172033] dark:text-slate-100">
+                        Interview Performance Report
+                      </h2>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {config.interview_type.toUpperCase()} • {config.difficulty.toUpperCase()} • {config.role_domain} • {new Date().toLocaleDateString()}
+                      </p>
+                    </div>
+                    <div className="no-print flex items-center gap-2">
+                      <Button
+                        onClick={() => window.print()}
+                        variant="secondary"
+                        size="sm"
+                        icon={Download}
+                      >
+                        Export PDF Report
+                      </Button>
+                    </div>
+                  </div>
                   {/* Top Segmented Score & Progress Card (Reference Image 1: "Interview Score & Progress") */}
                   <SegmentedProgressBar
                     totalScore={100}
@@ -1533,7 +1621,7 @@ export default function Interview() {
                       ))}
                     </div>
 
-                    <div className="mt-6 flex flex-col sm:flex-row gap-3">
+                    <div className="no-print mt-6 flex flex-col sm:flex-row flex-wrap gap-3">
                       <Button
                         onClick={() => setSessionStage('config')}
                         variant="primary"
@@ -1542,6 +1630,14 @@ export default function Interview() {
                         className="bg-blue-600 hover:bg-blue-500"
                       >
                         Start Another Practice Session
+                      </Button>
+                      <Button
+                        onClick={() => window.print()}
+                        variant="secondary"
+                        size="md"
+                        icon={Download}
+                      >
+                        Download PDF Report
                       </Button>
                       <Button
                         onClick={() => navigate('/courses')}
