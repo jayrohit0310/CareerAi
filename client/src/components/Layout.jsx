@@ -163,9 +163,12 @@ export default function Layout() {
         {/* Sidebar Header */}
         <div className="h-16 flex items-center px-5 border-b border-[#E5EAF1] dark:border-slate-800 justify-between">
           <Link to="/dashboard" draggable={false} className="flex items-center gap-2.5 group">
-            <div className="w-9 h-9 bg-gradient-to-tr from-blue-700 to-blue-500 rounded-xl flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform text-white">
-              <Sparkles className="w-5 h-5" />
-            </div>
+            <img
+              src="/logo-mark.png"
+              alt="CareerCraft AI"
+              draggable={false}
+              className="w-9 h-9 rounded-xl object-contain bg-white p-1 shadow-xs border border-[#E5EAF1] dark:border-slate-700 group-hover:scale-105 transition-transform shrink-0"
+            />
             {!isSidebarCollapsed && (
               <div className="flex flex-col">
                 <span className="text-lg font-extrabold tracking-tight text-[#172B4D] dark:text-white leading-none">

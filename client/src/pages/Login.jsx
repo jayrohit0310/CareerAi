@@ -8,7 +8,6 @@ import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
 import ThemeToggle from '../components/ui/ThemeToggle';
 import {
-  TrendingUp,
   Mail,
   Sparkles,
   CheckCircle2,
@@ -99,9 +98,11 @@ export default function Login() {
         {/* Branding header */}
         <div className="relative z-10">
           <Link to="/" className="inline-flex items-center gap-2.5 group">
-            <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center shadow-md group-hover:scale-105 transition-transform text-white">
-              <TrendingUp className="w-5 h-5" />
-            </div>
+            <img
+              src="/logo-mark.png"
+              alt="CareerCraft AI"
+              className="w-10 h-10 rounded-xl object-contain bg-white p-1 shadow-md group-hover:scale-105 transition-transform"
+            />
             <span className="text-2xl font-bold tracking-tight text-white">
               CareerCraft<span className="text-blue-400">AI</span>
             </span>
@@ -167,9 +168,11 @@ export default function Login() {
           {/* Mobile branding header */}
           <div className="text-center lg:text-left">
             <Link to="/" className="inline-flex items-center gap-2 mb-6">
-              <div className="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center shadow-md text-white">
-                <TrendingUp className="w-5 h-5" />
-              </div>
+              <img
+                src="/logo-mark.png"
+                alt="CareerCraft AI"
+                className="w-9 h-9 rounded-xl object-contain bg-white p-1 shadow-md border border-slate-200 dark:border-slate-700"
+              />
               <span className="text-xl font-bold tracking-tight text-[#172B4D] dark:text-slate-100">
                 CareerCraft<span className="text-blue-600">AI</span>
               </span>
