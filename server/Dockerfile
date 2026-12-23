@@ -12,5 +12,5 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY server/ ./
 COPY ml/ /app/ml/
 
-# Run uvicorn on port 8080
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--reload"]
+# Run uvicorn on Render's injected PORT (or 8080 locally)
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8080}"]
